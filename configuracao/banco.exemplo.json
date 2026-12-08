@@ -1,0 +1,7 @@
+{
+  "BANCO_SERVIDOR": "127.0.0.1",
+  "BANCO_PORTA": 3306,
+  "BANCO_USUARIO": "ponto_app_local",
+  "BANCO_SENHA": "informe-a-senha-do-mysql",
+  "BANCO_NOME": "ponto_enxuto"
+}

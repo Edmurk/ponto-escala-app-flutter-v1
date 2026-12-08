@@ -1,0 +1,27 @@
+name: Validar projeto
+on: [push, pull_request]
+jobs:
+  verificacoes:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: senha-local-testes
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping -psenha-local-testes" --health-interval=10s --health-timeout=5s --health-retries=10
+    env:
+      TESTAR_MYSQL: 'true'
+      BANCO_TESTE_USUARIO: root
+      BANCO_TESTE_SENHA: senha-local-testes
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.0'
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze lib test --no-fatal-infos
+      - run: sed 's/ponto_enxuto/ponto_escala_teste/g' banco/esquema.sql | mysql -h127.0.0.1 -uroot -psenha-local-testes
+      - run: flutter test

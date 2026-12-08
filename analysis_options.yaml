@@ -1,0 +1,9 @@
+# Análise estática do código Dart do aplicativo e dos testes.
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - windows/**
+    - backups/**

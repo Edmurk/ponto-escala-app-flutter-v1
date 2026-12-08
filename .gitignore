@@ -1,0 +1,38 @@
+# Arquivos temporários e metadados de editores.
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# Arquivos gerados pelo Dart e pelo Flutter.
+.dart_tool/
+**/.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+build/
+**/build/
+coverage/
+.widget_preview/
+app.*.symbols
+app.*.map.json
+
+# Compilações Android e dados de assinatura locais.
+/android/app/debug/
+/android/app/profile/
+/android/app/release/
+*.jks
+*.keystore
+key.properties
+
+# Configurações privadas, acessos e cópias locais.
+.env
+.env.*
+!.env.example
+/Credenciais/
+/backups/

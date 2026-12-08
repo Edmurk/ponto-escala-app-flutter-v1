@@ -1,0 +1,30 @@
+{
+  "configurations": [
+    {
+      "name": "Ponto & Escala — Windows com MySQL direto",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "Ponto: preparar banco local",
+      "deviceId": "windows",
+      "flutterMode": "debug",
+      "toolArgs": [
+        "--dart-define-from-file=Credenciais/banco.local.json"
+      ]
+    },
+    {
+      "name": "Ponto & Escala — Android com MySQL direto",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "Ponto: preparar banco local",
+      "flutterMode": "debug",
+      "toolArgs": [
+        "--dart-define-from-file=Credenciais/banco.android.local.json"
+      ]
+    }
+  ],
+  "version": "0.2.0"
+}
