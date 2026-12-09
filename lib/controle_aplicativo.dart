@@ -236,7 +236,8 @@ class ControleAplicativo extends Notifier<EstadoAplicativo> {
           : b,
     );
     return switch (ultimo['tipo']) {
-      'entrada' || 'fim_intervalo' => 'inicio_intervalo',
+      'entrada' => 'inicio_intervalo',
+      'fim_intervalo' => 'saida',
       'inicio_intervalo' => 'fim_intervalo',
       'saida' => 'entrada',
       _ => null,

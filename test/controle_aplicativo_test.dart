@@ -2,11 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ponto_escala/controle_aplicativo.dart';
 import 'package:ponto_escala/dados/banco_dados.dart';
+import 'package:ponto_escala/regras_ponto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class BancoSimulado extends BancoDados {
   bool ativo = true;
   int consultasUsuarios = 0;
+  final List<Map<String, dynamic>> pontos = [];
   final Map<String, dynamic> usuario = {
     'id': 'pessoa-local',
     'nome': 'Pessoa de teste',
@@ -32,11 +34,37 @@ class BancoSimulado extends BancoDados {
   @override
   Future<List<Map<String, dynamic>>> listarPontos(
     String usuarioAtualId,
-  ) async => [];
+  ) async => pontos.map((ponto) => Map<String, dynamic>.of(ponto)).toList();
   @override
   Future<List<Map<String, dynamic>>> listarEscalas(
     String usuarioAtualId,
   ) async => [];
+  @override
+  Future<void> registrarPonto(
+    String usuarioAtualId,
+    String tipo, {
+    String? identificador,
+  }) async {
+    final anterior = pontos.isEmpty ? null : pontos.last['tipo'] as String;
+    if (!transicaoValida(anterior, tipo)) {
+      throw Exception('Sequência de ponto inválida.');
+    }
+    final hoje = DateTime.now();
+    pontos.add({
+      'id': identificador ?? 'ponto-${pontos.length}',
+      'usuario_id': usuarioAtualId,
+      'tipo': tipo,
+      'registrado_em': DateTime(
+        hoje.year,
+        hoje.month,
+        hoje.day,
+        12,
+        0,
+        pontos.length,
+      ).toUtc().toIso8601String(),
+    });
+  }
+
   @override
   Future<List<Map<String, dynamic>>> listarUsuarios(
     String usuarioAtualId,
@@ -122,6 +150,39 @@ void main() {
     );
     final expirado = await abrirAplicativo();
     expect(expirado.read(provedorAplicativo).sessao, isNull);
+  });
+
+  test('funcionário conclui a jornada sem repetir o intervalo', () async {
+    final aplicativo = await abrirAplicativo();
+    final controle = aplicativo.read(provedorAplicativo.notifier);
+    await controle.entrar('pessoa@example.test', '1234');
+
+    for (final tipo in [
+      'entrada',
+      'inicio_intervalo',
+      'fim_intervalo',
+      'saida',
+    ]) {
+      expect(controle.proximoTipoPonto, tipo);
+      await controle.registrarPonto(controle.proximoTipoPonto!);
+      expect(aplicativo.read(provedorAplicativo).erro, isNull);
+      expect(aplicativo.read(provedorAplicativo).pontos.last['tipo'], tipo);
+    }
+
+    expect(banco.pontos.map((ponto) => ponto['tipo']), [
+      'entrada',
+      'inicio_intervalo',
+      'fim_intervalo',
+      'saida',
+    ]);
+    expect(controle.proximoTipoPonto, 'entrada');
+
+    final reaberto = await abrirAplicativo();
+    expect(reaberto.read(provedorAplicativo).pontos, hasLength(4));
+    expect(
+      reaberto.read(provedorAplicativo.notifier).proximoTipoPonto,
+      'entrada',
+    );
   });
 
   test('administrador carrega a equipe na entrada', () async {
