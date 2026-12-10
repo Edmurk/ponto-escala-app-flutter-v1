@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../controle_aplicativo.dart';
+import 'dialogo_alteracao_senha.dart';
 
 class TelaUsuarios extends ConsumerWidget {
   const TelaUsuarios({super.key});
@@ -9,6 +10,11 @@ class TelaUsuarios extends ConsumerWidget {
   @override
   Widget build(BuildContext contexto, WidgetRef ref) {
     final aplicativo = ref.watch(provedorAplicativo);
+    if (aplicativo.sessao?['perfil'] != 'administrador') {
+      return const Center(
+        child: Text('Acesso permitido somente ao administrador.'),
+      );
+    }
     final controle = ref.read(provedorAplicativo.notifier);
     final quantidadeAtivos = aplicativo.usuarios
         .where((usuario) => _estaAtivo(usuario['ativo']))
@@ -74,6 +80,7 @@ class TelaUsuarios extends ConsumerWidget {
               ...aplicativo.usuarios.map(
                 (usuario) => _ItemUsuario(
                   usuario: usuario,
+                  aoAlterarSenha: () => _alterarSenha(contexto, usuario),
                   aoTocar: () =>
                       _editarUsuario(contexto, ref, usuario: usuario),
                 ),
@@ -82,6 +89,22 @@ class TelaUsuarios extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _alterarSenha(
+    BuildContext contexto,
+    Map<String, dynamic> usuario,
+  ) async {
+    final alterada = await showDialog<bool>(
+      context: contexto,
+      barrierDismissible: false,
+      builder: (_) => DialogoAlteracaoSenha(usuario: usuario),
+    );
+    if (alterada == true && contexto.mounted) {
+      ScaffoldMessenger.of(contexto).showSnackBar(
+        SnackBar(content: Text('Senha de ${usuario['nome']} alterada.')),
+      );
+    }
   }
 
   Future<void> _editarUsuario(
@@ -100,46 +123,77 @@ class TelaUsuarios extends ConsumerWidget {
 }
 
 class _ItemUsuario extends StatelessWidget {
-  const _ItemUsuario({required this.usuario, required this.aoTocar});
+  const _ItemUsuario({
+    required this.usuario,
+    required this.aoTocar,
+    required this.aoAlterarSenha,
+  });
   final Map<String, dynamic> usuario;
   final VoidCallback aoTocar;
+  final VoidCallback aoAlterarSenha;
 
   @override
   Widget build(BuildContext contexto) {
     final nome = '${usuario['nome'] ?? 'Usuário'}';
     final administrador = usuario['perfil'] == 'administrador';
     final ativo = TelaUsuarios._estaAtivo(usuario['ativo']);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFF0EDF3)),
-      ),
-      child: ListTile(
-        onTap: aoTocar,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-        leading: CircleAvatar(
-          backgroundColor: const Color(0xFFE9DDFB),
-          child: Text(
-            nome.trim().isEmpty ? '?' : nome.trim()[0].toUpperCase(),
-            style: const TextStyle(
-              color: Color(0xFF7145C3),
-              fontWeight: FontWeight.w700,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: Color(0xFFF0EDF3)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          onTap: aoTocar,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 5,
+          ),
+          leading: CircleAvatar(
+            backgroundColor: const Color(0xFFE9DDFB),
+            child: Text(
+              nome.trim().isEmpty ? '?' : nome.trim()[0].toUpperCase(),
+              style: const TextStyle(
+                color: Color(0xFF7145C3),
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
-        ),
-        title: Text(nome, style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Text(
-          '${usuario['email'] ?? ''}\n${administrador ? 'Administrador' : 'Funcionário'} · ${ativo ? 'Ativo' : 'Inativo'}',
-          style: const TextStyle(
-            color: Color(0xFF817B8A),
-            fontSize: 12,
-            height: 1.5,
+          title: Text(
+            nome,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          subtitle: Text(
+            '${usuario['email'] ?? ''}\n${administrador ? 'Administrador' : 'Funcionário'} · ${ativo ? 'Ativo' : 'Inativo'}',
+            style: const TextStyle(
+              color: Color(0xFF817B8A),
+              fontSize: 12,
+              height: 1.5,
+            ),
+          ),
+          isThreeLine: true,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: 'Alterar senha de $nome',
+                onPressed: aoAlterarSenha,
+                icon: const Icon(
+                  Icons.lock_reset_rounded,
+                  color: Color(0xFF7145C3),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Editar perfil de $nome',
+                onPressed: aoTocar,
+                icon: const Icon(Icons.edit_outlined, color: Color(0xFF817B8A)),
+              ),
+            ],
           ),
         ),
-        isThreeLine: true,
-        trailing: const Icon(Icons.edit_outlined, color: Color(0xFF817B8A)),
       ),
     );
   }

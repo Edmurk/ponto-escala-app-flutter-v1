@@ -11,7 +11,7 @@ O próprio aplicativo executa as consultas SQL; não existe API intermediária.
 | Início | Resumo da equipe e atalhos de gestão | Jornada e registro de ponto |
 | Histórico | Consultar os registros da equipe e filtrar por pessoa e tipo | Consultar seus registros e filtrar por tipo |
 | Escalas | Consultar, criar e editar escalas; selecionar vários dias | Consultar suas escalas |
-| Equipe | Cadastrar, editar, alterar perfil e ativar/desativar usuários | Sem acesso |
+| Equipe | Cadastrar, editar, alterar senha e perfil e ativar/desativar usuários | Sem acesso |
 
 As marcações seguem a sequência de entrada, início do intervalo, fim do intervalo e saída.
 Também é permitida saída sem intervalo. Novos pontos recebem o horário UTC do banco e são exibidos no horário local.
@@ -30,7 +30,7 @@ Para outro computador, instale também o Visual Studio com as ferramentas de des
 4. Pressione **Ctrl+Shift+D** e selecione **Ponto & Escala — Windows com MySQL direto**.
 5. Pressione **F5** e aguarde a janela do aplicativo.
 
-A tarefa de preparação inicia o MySQL local, se necessário, verifica as tabelas e prepara os componentes do Windows.
+A tarefa de preparação inicia o MySQL local, se necessário, verifica as tabelas, migra as senhas antigas para bcrypt e prepara os componentes do Windows.
 Não é necessário iniciar servidor nem abrir o navegador.
 
 ### Atalhos
@@ -76,10 +76,35 @@ As operações dependem de conexão com o banco. A versão atual não inclui nav
 
 ## Acessos e configuração
 
-A lista de contas está em `Credenciais/acessos-locais.txt`. As três contas locais usam a senha `1234`.
+A lista inicial de contas está em `Credenciais/acessos-locais.txt`. As três contas locais foram criadas com a senha `1234`.
+Para alterar uma senha, entre como administrador, abra **Equipe** e clique no botão de cadeado
+ao lado do usuário. Informe e confirme a nova senha e clique em **Salvar senha**.
+O administrador pode alterar a própria senha ou a de outra conta. A lista inicial de acessos
+não é atualizada automaticamente após uma alteração. A senha anterior deixa de permitir novos logins;
+as sessões já abertas continuam seguindo o prazo de até 12 horas.
 Existem dois perfis: `administrador` e `funcionario`; a conta de gerente tem perfil de funcionário.
-As senhas da aplicação são armazenadas e comparadas em texto simples no campo `usuarios.senha`.
-Não há JWT nem bcrypt. A sessão salva contém somente o identificador do usuário e a validade de até 12 horas.
+As senhas da aplicação são armazenadas como **hash bcrypt**, com salt aleatório por senha e custo 12,
+no campo `usuarios.senha`. No login, a consulta busca a conta pelo e-mail e o aplicativo verifica
+a senha digitada contra o hash; o hash não é incluído na sessão nem nas listas de usuários.
+O cálculo ocorre em um isolate para não bloquear a interface. Senhas vazias ou maiores que
+72 bytes em UTF-8 são recusadas, sem cortar caracteres nem remover espaços da senha.
+Não há JWT. A sessão salva contém somente o identificador do usuário e a validade de até 12 horas.
+
+### Migração das senhas antigas
+
+A preparação executada antes do F5 converte automaticamente as senhas antigas para bcrypt,
+em uma transação. A senha digitada para entrar continua a mesma. Executar novamente não altera
+hashes já convertidos. O login não aceita senhas armazenadas em texto simples.
+
+Para executar manualmente, na raiz do projeto:
+
+```powershell
+dart run ferramentas/migrar_senhas.dart
+```
+
+Também é possível informar outro arquivo de configuração como argumento.
+Essa proteção é das senhas dos usuários do aplicativo; `BANCO_SENHA` continua sendo a credencial
+de conexão com o MySQL. O acesso ao banco continua direto.
 
 | Arquivo | Uso |
 |---|---|
@@ -108,12 +133,15 @@ lib/
     tela_escalas.dart               Consulta de escalas
     tela_edicao_escala.dart         Calendário e edição de horários
     tela_usuarios.dart              Cadastro e edição da equipe
-  utilitarios/data_hora.dart        Conversão entre UTC e horário local
+    dialogo_alteracao_senha.dart    Alteração de senha pelo administrador
+  utilitarios/
+    data_hora.dart                 Conversão entre UTC e horário local
+    senha_segura.dart              Geração e verificação de hashes bcrypt
 assets/imagens/                     Logotipo utilizado nas telas
 banco/                             Esquema e contas para banco novo
 configuracao/                       Modelo de configuração da conexão
 Credenciais/                        Acessos e configurações locais
-ferramentas/                        Preparação do MySQL e componentes Windows
+ferramentas/                        Preparação do MySQL, migração de senhas e componentes Windows
 android/                            Arquivos da plataforma Android
 windows/                            Arquivos da plataforma Windows
 test/                               Testes de regras, sessão e banco isolado
@@ -142,6 +170,7 @@ classDiagram
         +atualizarDados()
         +registrarPonto(tipo)
         +salvarUsuario(dados, id)
+        +alterarSenhaUsuario(usuarioId, novaSenha)
         +salvarEscala(dados, id)
         +salvarEscalasEmLote(dados)
     }
@@ -164,6 +193,7 @@ classDiagram
         +listarEscalas(usuarioAtualId)
         +registrarPonto(usuarioAtualId, tipo)
         +salvarUsuario(usuarioAtualId, dados, id)
+        +alterarSenhaUsuario(usuarioAtualId, usuarioId, novaSenha)
         +salvarEscala(usuarioAtualId, dados, id)
         +salvarEscalasEmLote(usuarioAtualId, dados)
     }
@@ -179,6 +209,11 @@ classDiagram
         +paraBanco(local)
         +chaveDia(data)
     }
+    class SenhaSegura {
+        +gerar(senha)
+        +conferir(senha, hash)
+        +ehHash(valor)
+    }
     class SharedPreferences {
         <<biblioteca>>
     }
@@ -192,6 +227,7 @@ classDiagram
     ControleAplicativo ..> SharedPreferences : salva e restaura sessao
     ControleAplicativo ..> DataHora : interpreta horarios
     BancoDados --> ConfiguracaoBanco : utiliza
+    BancoDados ..> SenhaSegura : gera e confere hashes
 ```
 
 ## Diagrama do fluxo de dados

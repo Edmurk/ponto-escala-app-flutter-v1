@@ -181,6 +181,21 @@ class ControleAplicativo extends Notifier<EstadoAplicativo> {
     }
   }
 
+  Future<void> alterarSenhaUsuario(String usuarioId, String novaSenha) async {
+    state = state.copiar(ocupado: true, limparErro: true);
+    try {
+      await _banco.alterarSenhaUsuario(
+        await _conferirSessao(),
+        usuarioId,
+        novaSenha,
+      );
+      state = state.copiar(ocupado: false, limparErro: true);
+    } catch (erro) {
+      state = state.copiar(ocupado: false, erro: _mensagemErro(erro));
+      rethrow;
+    }
+  }
+
   Future<void> salvarEscala(Map<String, dynamic> dados, {String? id}) async {
     if (_usuarioId == null) return;
     state = state.copiar(ocupado: true, limparErro: true);

@@ -6,7 +6,7 @@ CREATE TABLE usuarios (
   id CHAR(36) PRIMARY KEY,
   nome VARCHAR(120) NOT NULL,
   email VARCHAR(190) NOT NULL UNIQUE,
-  senha VARCHAR(255) NOT NULL,
+  senha VARCHAR(255) NOT NULL COMMENT 'Hash bcrypt; nunca a senha em texto simples',
   perfil ENUM('administrador','funcionario') NOT NULL DEFAULT 'funcionario',
   ativo BOOLEAN NOT NULL DEFAULT TRUE
 );

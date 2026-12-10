@@ -13,6 +13,7 @@ dependencies:
   flutter_svg: ^2.0.17
   google_fonts: ^6.3.3
   mysql_dart: ^4.0.0
+  bcrypt: ^1.2.0
   shared_preferences: ^2.5.3
   intl: any
 dev_dependencies:

@@ -50,4 +50,16 @@ if ($executavelBanco) {
         if ($LASTEXITCODE -ne 0) { throw 'Falha no acesso ao banco. Confira Credenciais/banco.local.json e o esquema em banco/.' }
     } finally { $env:MYSQL_PWD = $senhaAnterior }
 }
-Write-Host 'Banco pronto. O aplicativo acessa o MySQL diretamente.'
+$configuracaoVsCode = Get-Content -LiteralPath (Join-Path $raizProjeto '.vscode\settings.json') -Raw | ConvertFrom-Json
+$executavelDart = Join-Path $configuracaoVsCode.'dart.sdkPath' 'bin\dart.exe'
+if (-not (Test-Path -LiteralPath $executavelDart)) {
+    $comandoDart = Get-Command dart -ErrorAction SilentlyContinue
+    if (-not $comandoDart) { throw 'Configure o SDK Dart no VS Code antes de migrar as senhas.' }
+    $executavelDart = $comandoDart.Source
+}
+Push-Location -LiteralPath $raizProjeto
+try {
+    & $executavelDart run ferramentas/migrar_senhas.dart $arquivoConfiguracao
+    if ($LASTEXITCODE -ne 0) { throw 'A migração das senhas falhou. O aplicativo não foi iniciado.' }
+} finally { Pop-Location }
+Write-Host 'Banco pronto. O aplicativo acessa o MySQL diretamente, com senhas bcrypt.'

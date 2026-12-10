@@ -4,6 +4,7 @@ import 'package:mysql_dart/mysql_dart.dart';
 import 'package:mysql_dart/exception.dart';
 
 import '../regras_ponto.dart';
+import '../utilitarios/senha_segura.dart';
 import 'configuracao_banco.dart';
 
 /// Consultas SQL do aplicativo. Não existe servidor HTTP intermediário.
@@ -99,14 +100,48 @@ class BancoDados {
       _consultar((conexao) async {
         final encontrados = await _linhas(
           conexao,
-          'SELECT id,nome,email,perfil,ativo FROM usuarios WHERE email=:email AND senha=:senha',
-          {'email': email.trim(), 'senha': senha},
+          'SELECT id,nome,email,senha,perfil,ativo FROM usuarios WHERE email=:email',
+          {'email': email.trim()},
         );
-        if (encontrados.isEmpty || !estaAtivo(encontrados.single['ativo'])) {
+        if (encontrados.isEmpty ||
+            !estaAtivo(encontrados.single['ativo']) ||
+            !await SenhaSegura.conferir(
+              senha,
+              encontrados.single['senha'] as String,
+            )) {
           throw Exception('E-mail ou senha inválidos.');
         }
-        return encontrados.single;
+        final usuario = Map<String, dynamic>.of(encontrados.single);
+        usuario.remove('senha');
+        return usuario;
       });
+
+  /// Conversão única das senhas antigas; executar novamente preserva os hashes.
+  Future<int> migrarSenhas() => _consultar(
+    (conexao) => _transacao(conexao, () async {
+      final usuarios = await _linhas(
+        conexao,
+        'SELECT id,senha FROM usuarios FOR UPDATE',
+      );
+      var convertidas = 0;
+      for (final usuario in usuarios) {
+        final senha = usuario['senha'] as String;
+        if (SenhaSegura.ehHash(senha)) continue;
+        if (senha.startsWith(r'$2')) {
+          throw const FormatException(
+            'Foi encontrado um hash bcrypt inválido.',
+          );
+        }
+        final hash = await SenhaSegura.gerar(senha);
+        await conexao.execute('UPDATE usuarios SET senha=:senha WHERE id=:id', {
+          'id': usuario['id'],
+          'senha': hash,
+        });
+        convertidas++;
+      }
+      return convertidas;
+    }),
+  );
 
   Future<Map<String, dynamic>> restaurarUsuario(String id) =>
       _consultar((conexao) => _usuarioAtual(conexao, id));
@@ -212,7 +247,7 @@ class BancoDados {
       }
       await conexao.execute(
         'INSERT INTO usuarios(id,nome,email,senha,perfil,ativo) VALUES(:id,:nome,:email,:senha,:perfil,:ativo)',
-        {...parametros, 'senha': senha},
+        {...parametros, 'senha': await SenhaSegura.gerar(senha)},
       );
     } else {
       if (id == usuarioAtualId && (perfil != 'administrador' || ativo == 0)) {
@@ -230,6 +265,25 @@ class BancoDados {
         parametros,
       );
     }
+  });
+
+  Future<void> alterarSenhaUsuario(
+    String usuarioAtualId,
+    String usuarioId,
+    String novaSenha,
+  ) => _consultar((conexao) async {
+    _exigirAdministrador(await _usuarioAtual(conexao, usuarioAtualId));
+    final encontrados = await _linhas(
+      conexao,
+      'SELECT id FROM usuarios WHERE id=:id',
+      {'id': usuarioId},
+    );
+    if (encontrados.isEmpty) throw Exception('Usuário não encontrado.');
+    final hash = await SenhaSegura.gerar(novaSenha);
+    await conexao.execute('UPDATE usuarios SET senha=:senha WHERE id=:id', {
+      'id': usuarioId,
+      'senha': hash,
+    });
   });
 
   Future<List<Map<String, dynamic>>> listarEscalas(String usuarioAtualId) =>

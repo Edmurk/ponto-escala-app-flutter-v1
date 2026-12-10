@@ -1,7 +1,7 @@
 class DataHora {
   const DataHora._();
 
-  /// O MySQL guarda horários em UTC; a tela apresenta o horário local.
+  /// O MySQL guarda horários em UTC; a tela apresenta o horário local
   static DateTime? doBanco(Object? valor) {
     if (valor == null) return null;
     final texto = valor.toString().trim();
